@@ -411,3 +411,23 @@ begin
     end;
   end loop;
 end $$;
+
+-- ----------------------------------------------------------------------------
+-- 11. PERMISOS EXPLÍCITOS PARA LA API (Data API / PostgREST)
+-- ----------------------------------------------------------------------------
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on table
+  public.profiles,
+  public.chats,
+  public.chat_members,
+  public.folders,
+  public.files,
+  public.messages,
+  public.file_comments
+to authenticated;
+grant execute on function
+  public.is_chat_member(uuid),
+  public.create_chat_with_member(text, text, text, text[]),
+  public.add_chat_member_by_email(uuid, text),
+  public.get_chat_members(uuid)
+to authenticated;
