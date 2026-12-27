@@ -121,9 +121,9 @@ const cloud = {
           this.channel = null;
           this.realtimeStatus = 'idle';
           this.signedUrlCache.clear();
-          // Volver a los datos locales guardados
-          state.chats = getDefaultChats();
-          loadState();
+          // Limpiar sesión de pantalla y mostrar bienvenida sin chats de demostración
+          state.chats = [];
+          state.activeChatId = null;
           renderAll();
         }
         this.updateCloudUI();
@@ -616,6 +616,10 @@ const cloud = {
     const cfg = this.getConfig();
     const active = this.isActive();
 
+    // Pantalla de bienvenida / login (primera vista si no hay sesión iniciada)
+    const welcomeEl = document.getElementById('welcomeScreen');
+    if (welcomeEl) welcomeEl.classList.toggle('hidden', active);
+
     // Botón/indicador en barra lateral
     const dot = document.getElementById('cloudStatusDot');
     const lbl = document.getElementById('cloudStatusLabel');
@@ -764,7 +768,7 @@ async function handleCloudSignUp() {
 async function handleCloudSignOut() {
   await cloud.signOut();
   closeCloudModal();
-  showToast('Sesión cerrada • Volviste a modo local');
+  showToast('Sesión cerrada');
 }
 
 async function openMembersModal() {
@@ -819,3 +823,94 @@ async function handleInviteMember() {
     showToast(e.message || 'Error al invitar');
   }
 }
+
+// Controladores de la pantalla de Bienvenida e Inicio de Sesión
+let _welcomeAuthMode = 'signin';
+
+function switchWelcomeTab(mode) {
+  _welcomeAuthMode = mode === 'signup' ? 'signup' : 'signin';
+  const tabIn = document.getElementById('welcomeTabSignIn');
+  const tabUp = document.getElementById('welcomeTabSignUp');
+  const nameWrap = document.getElementById('welcomeNameWrap');
+  const submitBtn = document.getElementById('welcomeSubmitBtn');
+  const pwdInput = document.getElementById('welcomePasswordInput');
+  const msgEl = document.getElementById('welcomeAuthMsg');
+
+  const activeCls = 'py-2 rounded-xl text-xs font-semibold accent-bg shadow-sm transition';
+  const idleCls = 'py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-tg-muted transition';
+
+  if (tabIn) tabIn.className = _welcomeAuthMode === 'signin' ? activeCls : idleCls;
+  if (tabUp) tabUp.className = _welcomeAuthMode === 'signup' ? activeCls : idleCls;
+  if (nameWrap) nameWrap.classList.toggle('hidden', _welcomeAuthMode !== 'signup');
+  if (submitBtn) submitBtn.textContent = _welcomeAuthMode === 'signup' ? 'Crear cuenta' : 'Iniciar sesión';
+  if (pwdInput) pwdInput.autocomplete = _welcomeAuthMode === 'signup' ? 'new-password' : 'current-password';
+  if (msgEl) msgEl.classList.add('hidden');
+}
+
+async function submitWelcomeAuth() {
+  const email = (document.getElementById('welcomeEmailInput')?.value || '').trim();
+  const password = document.getElementById('welcomePasswordInput')?.value || '';
+  const name = (document.getElementById('welcomeNameInput')?.value || '').trim();
+  const msgEl = document.getElementById('welcomeAuthMsg');
+  const btn = document.getElementById('welcomeSubmitBtn');
+
+  const showMsg = (text, isError = true) => {
+    if (!msgEl) return;
+    msgEl.textContent = text;
+    msgEl.className = `text-xs leading-snug ${isError ? 'text-red-500' : 'text-emerald-500'}`;
+    msgEl.classList.remove('hidden');
+  };
+
+  if (msgEl) msgEl.classList.add('hidden');
+
+  if (!cloud.getConfig().configured) {
+    showMsg('Primero configura el servidor Supabase pulsando "Servidor".');
+    openCloudModal(true);
+    return;
+  }
+  if (!cloud.client) cloud.initClient();
+
+  if (!email) {
+    showMsg('Escribe tu correo electrónico.');
+    return;
+  }
+  if (password.length < 6) {
+    showMsg('La contraseña debe tener al menos 6 caracteres.');
+    return;
+  }
+
+  const prevLabel = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = _welcomeAuthMode === 'signup' ? 'Creando cuenta...' : 'Ingresando...';
+  }
+
+  try {
+    if (_welcomeAuthMode === 'signup') {
+      const res = await cloud.signUp(email, password, name);
+      if (res?.session) {
+        cloud.session = res.session;
+        cloud.user = res.user;
+        await cloud.loadProfile();
+        await cloud.syncAll(true);
+        cloud.subscribeRealtime();
+        cloud.updateCloudUI();
+        showToast('🎉 ¡Bienvenido a RomiRaw!');
+      } else {
+        showMsg('Cuenta creada. Si se solicita confirmación, revisa tu correo y luego inicia sesión.', false);
+        switchWelcomeTab('signin');
+      }
+    } else {
+      await cloud.signIn(email, password);
+      showToast('☁️ ¡Bienvenido de nuevo!');
+    }
+  } catch (e) {
+    showMsg(e.message || 'No se pudo completar el acceso.');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = prevLabel || (_welcomeAuthMode === 'signup' ? 'Crear cuenta' : 'Iniciar sesión');
+    }
+  }
+}
+
