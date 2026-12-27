@@ -59,26 +59,106 @@ const cloud = {
     return Boolean(this.client && this.user);
   },
 
+  lastInitError: null,
+  _sdkPromise: null,
+
+  loadScriptWithTimeout(src, timeoutMs = 8000) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      const timer = setTimeout(() => {
+        s.remove();
+        reject(new Error('Tiempo de espera agotado: ' + src));
+      }, timeoutMs);
+      s.onload = () => {
+        clearTimeout(timer);
+        if (window.supabase && typeof window.supabase.createClient === 'function') {
+          resolve(true);
+        } else {
+          reject(new Error('Librería cargada sin createClient: ' + src));
+        }
+      };
+      s.onerror = () => {
+        clearTimeout(timer);
+        s.remove();
+        reject(new Error('No se pudo cargar: ' + src));
+      };
+      document.head.appendChild(s);
+    });
+  },
+
+  async ensureSdkLoaded() {
+    if (window.supabase && typeof window.supabase.createClient === 'function') return true;
+    if (this._sdkPromise) return this._sdkPromise;
+    const urls = [
+      'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js',
+      'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js',
+      'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js'
+    ];
+    this._sdkPromise = (async () => {
+      let lastErr = null;
+      for (const u of urls) {
+        try {
+          await this.loadScriptWithTimeout(u, 8000);
+          return true;
+        } catch (e) {
+          lastErr = e;
+          console.warn('Supabase CDN fallback failed:', u, e.message);
+        }
+      }
+      this.lastInitError = lastErr ? lastErr.message : 'No se pudo cargar el SDK de Supabase.';
+      this._sdkPromise = null;
+      return false;
+    })();
+    return this._sdkPromise;
+  },
+
   initClient() {
     const cfg = this.getConfig();
-    if (!cfg.configured || typeof window.supabase === 'undefined') {
+    if (!cfg.configured) {
       this.client = null;
+      this.lastInitError = 'Primero configura la URL y la clave pública de Supabase.';
+      return false;
+    }
+    if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+      this.client = null;
+      this.lastInitError = 'No se pudo cargar la librería de Supabase desde internet.';
       return false;
     }
     try {
+      const isFileProto = typeof location !== 'undefined' && location.protocol === 'file:';
       this.client = window.supabase.createClient(cfg.url, cfg.anonKey, {
         auth: {
           persistSession: true,
           autoRefreshToken: true,
-          detectSessionInUrl: true
+          detectSessionInUrl: !isFileProto
         }
       });
+      this.lastInitError = null;
       return true;
     } catch (e) {
       console.error('Supabase init error:', e);
+      this.lastInitError = 'Error iniciando Supabase: ' + (e.message || String(e));
       this.client = null;
       return false;
     }
+  },
+
+  async ensureClient() {
+    if (this.client) return this.client;
+    const cfg = this.getConfig();
+    if (!cfg.configured) {
+      throw new Error('Primero configura la URL y la clave pública de Supabase.');
+    }
+    const sdkOk = await this.ensureSdkLoaded();
+    if (!sdkOk) {
+      throw new Error('No se pudo conectar con la librería de Supabase. Revisa tu conexión a internet o prueba de nuevo.');
+    }
+    if (!this.initClient()) {
+      throw new Error(this.lastInitError || 'No se pudo inicializar el cliente de Supabase.');
+    }
+    return this.client;
   },
 
   disconnect() {
@@ -95,9 +175,17 @@ const cloud = {
   },
 
   async boot() {
-    if (!this.initClient()) {
+    const cfg = this.getConfig();
+    if (!cfg.configured) {
       this.updateCloudUI();
       return;
+    }
+    if (!this.initClient()) {
+      await this.ensureSdkLoaded();
+      if (!this.initClient()) {
+        this.updateCloudUI();
+        return;
+      }
     }
     try {
       const { data } = await this.client.auth.getSession();
@@ -170,7 +258,7 @@ const cloud = {
   },
 
   async signUp(email, password, fullName) {
-    if (!this.client) throw new Error('Primero configura la URL y la clave pública de Supabase.');
+    await this.ensureClient();
     const { data, error } = await this.client.auth.signUp({
       email: email.trim(),
       password,
@@ -181,7 +269,7 @@ const cloud = {
   },
 
   async signIn(email, password) {
-    if (!this.client) throw new Error('Primero configura la URL y la clave pública de Supabase.');
+    await this.ensureClient();
     const { data, error } = await this.client.auth.signInWithPassword({
       email: email.trim(),
       password
@@ -702,16 +790,22 @@ function closeCloudModal() {
   document.getElementById('cloudModal').classList.add('hidden');
 }
 
-function saveCloudConfigFromUI() {
+async function saveCloudConfigFromUI() {
   const url = document.getElementById('cloudUrlInput').value.trim();
   const key = document.getElementById('cloudKeyInput').value.trim();
   if (!url.startsWith('https://') || !key) {
-    showToast('Ingresa una Project URL válida (https://...) y la clave anon');
+    showToast('Ingresa una Project URL válida (https://...) y la clave pública');
     return;
   }
   cloud.saveConfig(url, key);
-  cloud.updateCloudUI();
-  showToast('✓ Proyecto Supabase guardado. Ahora inicia sesión o crea tu cuenta.');
+  try {
+    await cloud.ensureClient();
+    cloud.updateCloudUI();
+    showToast('✓ Conectado a Supabase. Ahora inicia sesión o crea tu cuenta.');
+  } catch (e) {
+    cloud.updateCloudUI();
+    showToast(e.message || 'No se pudo conectar a Supabase');
+  }
 }
 
 async function handleCloudSignIn() {
@@ -868,7 +962,6 @@ async function submitWelcomeAuth() {
     openCloudModal(true);
     return;
   }
-  if (!cloud.client) cloud.initClient();
 
   if (!email) {
     showMsg('Escribe tu correo electrónico.');
