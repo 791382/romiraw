@@ -518,6 +518,7 @@ const cloud = {
     } finally {
       this.syncing = false;
       this.updateCloudUI();
+      if (this.isActive()) this.listRegisteredUsers().catch(() => {});
     }
   },
 
@@ -700,6 +701,56 @@ const cloud = {
     return data || [];
   },
 
+  registeredUsers: [],
+
+  normalizePhoneDigits(str) {
+    const d = String(str || '').replace(/\D+/g, '');
+    return d.length >= 10 ? d.slice(-10) : d;
+  },
+
+  async listRegisteredUsers() {
+    if (!this.isActive()) return [];
+    const { data, error } = await this.client
+      .from('profiles')
+      .select('id, email, full_name, phone')
+      .neq('id', this.user.id)
+      .order('full_name', { ascending: true });
+    if (error) throw error;
+    this.registeredUsers = data || [];
+    return this.registeredUsers;
+  },
+
+  findProfileForContact(ct) {
+    if (!ct || !this.registeredUsers.length) return null;
+    const ctEmail = String(ct.email || '').trim().toLowerCase();
+    const ctPhoneRaw = String(ct.phone || '').trim().toLowerCase();
+    const ctDigits = this.normalizePhoneDigits(ct.phone);
+
+    return this.registeredUsers.find(p => {
+      const pEmail = String(p.email || '').trim().toLowerCase();
+      if (ctEmail && pEmail && ctEmail === pEmail) return true;
+      if (ctPhoneRaw.includes('@') && pEmail && ctPhoneRaw === pEmail) return true;
+      const pDigits = this.normalizePhoneDigits(p.phone);
+      if (ctDigits.length >= 7 && pDigits.length >= 7 && ctDigits === pDigits) return true;
+      return false;
+    }) || null;
+  },
+
+  async startDirectChat(profile) {
+    if (!this.isActive() || !profile || !profile.email) return null;
+    const name = profile.full_name || profile.email.split('@')[0];
+    // Reutilizar chat si ya existe con este nombre o miembro
+    const byName = state.chats.find(c => c.name.toLowerCase() === name.toLowerCase());
+    if (byName) {
+      state.activeChatId = byName.id;
+      return byName.id;
+    }
+    const words = name.trim().split(/\s+/);
+    const initials = ((words[0]?.[0] || '') + (words[1]?.[0] || words[0]?.[1] || '')).toUpperCase() || 'RR';
+    const color = CHAT_COLORS[state.chats.length % CHAT_COLORS.length];
+    return await this.createChat(name, initials, color, [profile.email]);
+  },
+
   updateCloudUI() {
     const cfg = this.getConfig();
     const active = this.isActive();
@@ -727,9 +778,9 @@ const cloud = {
       }
     }
 
-    // Botón invitar miembros en cabecera del chat
+    // Botón invitar miembros en cabecera del chat (solo si hay chat activo en nube)
     const membersBtn = document.getElementById('btnChatMembers');
-    if (membersBtn) membersBtn.classList.toggle('hidden', !active);
+    if (membersBtn) membersBtn.classList.toggle('hidden', !(active && Boolean(state.activeChatId)));
 
     // Campo de invitación en Nuevo Chat
     const inviteWrap = document.getElementById('newChatInviteWrap');
@@ -771,6 +822,8 @@ const cloud = {
     }
   }
 };
+
+window.cloud = cloud;
 
 // Funciones UI globales para modales de Nube y Miembros
 function openCloudModal(forceConfig = false) {
@@ -1006,4 +1059,65 @@ async function submitWelcomeAuth() {
     }
   }
 }
+
+// Callbacks desde Android (READ_CONTACTS) con toda la agenda real en UTF-8 Base64
+window.__onNativeContactsLoaded = function(base64Json) {
+  try {
+    const bin = atob(base64Json);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const jsonText = new TextDecoder('utf-8').decode(bytes);
+    const list = JSON.parse(jsonText);
+    if (Array.isArray(list)) {
+      // Reemplazar contactos demo viejos por la agenda real del teléfono
+      const manual = (state.contacts || []).filter(c => String(c.id || '').startsWith('ct-manual-'));
+      state.contactsPermission = true;
+      const seen = new Set();
+      const merged = [];
+      for (const ct of [...list, ...manual]) {
+        const key = `${(ct.name || '').toLowerCase()}|${ct.phone || ''}|${ct.email || ''}`;
+        if (!ct.name || seen.has(key)) continue;
+        seen.add(key);
+        merged.push({
+          id: ct.id || ('ct-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7)),
+          name: ct.name,
+          phone: ct.phone || '',
+          email: ct.email || ''
+        });
+      }
+      state.contacts = merged;
+      saveState();
+      if (typeof renderContactsView === 'function') renderContactsView();
+      if (typeof updateSettingsUI === 'function') updateSettingsUI();
+      if (typeof renderChatList === 'function') renderChatList();
+      showToast(`✓ ${list.length} contactos sincronizados`);
+    }
+  } catch (e) {
+    console.error('Error decoding native contacts:', e);
+    showToast('Error al procesar la agenda del dispositivo');
+  }
+};
+
+window.__onNativeContactsDenied = function(reason) {
+  showToast(reason || 'Activa el permiso de Contactos en Ajustes del teléfono');
+};
+
+function inviteToRomiRaw(name = '') {
+  const greeting = name ? `¡Hola ${name}! ` : '¡Hola! ';
+  const text = `${greeting}Descarga RomiRaw para enviarnos fotos y archivos en calidad original (sin compresión): https://791382.github.io/romiraw/`;
+  if (window.RomiRawNative && typeof window.RomiRawNative.shareText === 'function') {
+    window.RomiRawNative.shareText(text);
+    return;
+  }
+  if (navigator.share) {
+    navigator.share({ title: 'RomiRaw', text, url: 'https://791382.github.io/romiraw/' }).catch(() => {});
+    return;
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast('Enlace de invitación copiado')).catch(() => showToast(text));
+  } else {
+    showToast(text);
+  }
+}
+
 

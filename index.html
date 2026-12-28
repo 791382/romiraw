@@ -237,7 +237,7 @@
       </div>
 
       <p class="text-center text-[11px] text-slate-400 dark:text-tg-muted mt-4">
-        RomiRaw • v2.1.1
+        RomiRaw • v2.2.0
       </p>
     </div>
   </div>
@@ -383,8 +383,8 @@
             class="hidden sm:flex p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-tg-hover text-slate-600 dark:text-tg-muted transition">
             <span id="headerThemeIcon" class="text-sm sm:text-base">☀️</span>
           </button>
-          <button onclick="openDeleteChatModal(state.activeChatId)" data-i18n-title="deleteChat" title="Eliminar chat"
-            class="hidden sm:flex p-2 rounded-xl hover:bg-red-50 dark:hover:bg-red-500/15 text-slate-500 hover:text-red-500 transition">
+          <button id="btnDeleteActiveChat" onclick="openDeleteChatModal(state.activeChatId)" data-i18n-title="deleteChat" title="Eliminar chat"
+            class="flex p-1.5 sm:p-2 rounded-xl hover:bg-red-50 dark:hover:bg-red-500/15 text-slate-500 hover:text-red-500 transition">
             <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
           </button>
 
@@ -870,20 +870,39 @@
         </div>
       </div>
 
-      <!-- Lista de contactos -->
+      <!-- Lista de contactos y directorio en la nube -->
       <div id="contactsListView" class="hidden flex-1 flex-col min-h-0">
-        <div class="p-3 bg-slate-50 dark:bg-tg-bg/40 border-b border-slate-200 dark:border-tg-border flex flex-wrap items-center gap-2">
-          <button onclick="syncDeviceContacts()" class="px-3 py-1.5 rounded-xl accent-bg text-xs font-medium transition" data-i18n="syncDevice">Sincronizar</button>
+        <!-- Pestañas: En RomiRaw / Mi agenda -->
+        <div class="px-3 pt-2.5 pb-2 bg-white dark:bg-tg-sidebar border-b border-slate-200 dark:border-tg-border space-y-2">
+          <div class="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-tg-panel p-1 rounded-xl">
+            <button id="contactsTabCloud" onclick="setContactsTab('cloud')" class="py-1.5 rounded-lg text-xs font-semibold accent-bg shadow-sm transition">
+              En RomiRaw (<span id="contactsCloudCount">0</span>)
+            </button>
+            <button id="contactsTabDevice" onclick="setContactsTab('device')" class="py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-tg-muted transition">
+              Mi agenda (<span id="contactsDeviceCount">0</span>)
+            </button>
+          </div>
+          <div class="relative">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" /></svg>
+            <input id="contactsSearchInput" type="text" placeholder="Buscar por nombre, teléfono o correo..." oninput="renderContactsView()"
+              class="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-slate-100 dark:bg-tg-panel text-slate-800 dark:text-tg-text placeholder-slate-400 focus:outline-none" />
+          </div>
+        </div>
+
+        <div id="contactsToolbar" class="px-3 py-2 bg-slate-50 dark:bg-tg-bg/40 border-b border-slate-200 dark:border-tg-border flex flex-wrap items-center gap-1.5">
+          <button onclick="syncDeviceContacts()" class="px-3 py-1.5 rounded-xl accent-bg text-xs font-medium transition flex items-center gap-1">
+            <span>🔄</span><span data-i18n="syncDevice">Sincronizar</span>
+          </button>
           <input id="vcfFileInput" type="file" accept=".vcf,text/vcard" class="hidden" onchange="handleVcfImport(event)" />
-          <button onclick="document.getElementById('vcfFileInput').click()" class="px-3 py-1.5 rounded-xl bg-white dark:bg-tg-panel border border-slate-200 dark:border-tg-border text-xs font-medium transition" data-i18n="importVcf">Importar .vcf</button>
-          <button onclick="toggleManualContactForm()" class="px-3 py-1.5 rounded-xl bg-white dark:bg-tg-panel border border-slate-200 dark:border-tg-border text-xs font-medium transition" data-i18n="addManual">Manual</button>
-          <button onclick="addDemoContacts()" class="px-3 py-1.5 rounded-xl bg-white dark:bg-tg-panel border border-slate-200 dark:border-tg-border text-xs font-medium transition" data-i18n="loadDemo">Cargar contactos de prueba</button>
+          <button onclick="document.getElementById('vcfFileInput').click()" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-tg-panel border border-slate-200 dark:border-tg-border text-xs font-medium transition" data-i18n="importVcf">Importar .vcf</button>
+          <button onclick="toggleManualContactForm()" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-tg-panel border border-slate-200 dark:border-tg-border text-xs font-medium transition" data-i18n="addManual">Manual</button>
+          <button onclick="inviteToRomiRaw('')" class="ml-auto px-2.5 py-1.5 rounded-xl accent-soft-bg border text-xs font-medium transition">Invitar</button>
         </div>
 
         <div id="manualContactForm" class="hidden p-3 bg-slate-100/70 dark:bg-tg-panel/60 border-b border-slate-200 dark:border-tg-border flex flex-col sm:flex-row gap-2">
           <input id="manualContactName" type="text" data-i18n-placeholder="contactName" placeholder="Nombre completo"
             class="flex-1 px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-tg-sidebar border border-slate-300 dark:border-tg-border focus:outline-none" />
-          <input id="manualContactPhone" type="text" data-i18n-placeholder="contactPhone" placeholder="Teléfono o @usuario"
+          <input id="manualContactPhone" type="text" placeholder="Teléfono o correo electrónico"
             class="flex-1 px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-tg-sidebar border border-slate-300 dark:border-tg-border focus:outline-none" />
           <button onclick="saveManualContact()" class="px-3 py-1.5 rounded-lg accent-bg text-xs font-medium shrink-0" data-i18n="save">Guardar</button>
         </div>
@@ -1708,7 +1727,7 @@
         if (p.settings) state.settings = { ...state.settings, ...p.settings };
         if (p.profile) state.profile = { ...state.profile, ...p.profile };
         if (typeof p.contactsPermission === 'boolean') state.contactsPermission = p.contactsPermission;
-        if (Array.isArray(p.contacts)) state.contacts = p.contacts;
+        if (Array.isArray(p.contacts)) state.contacts = p.contacts.filter(ct => !['ct-d1','ct-d2','ct-d3','ct-d4'].includes(ct.id));
         if (Array.isArray(p.chats) && p.chats.length > 0) {
           const demoIds = new Set(['nado-pro', 'arapo-2026']);
           const nonDemo = p.chats.filter(c => !demoIds.has(c.id));
@@ -1851,6 +1870,10 @@
                 <div class="flex items-center gap-1 shrink-0">
                   ${unreadFiles > 0 ? `<span class="w-2 h-2 rounded-full accent-bg animate-pulse" title="${unreadFiles} ${t('pendingWord')}"></span>` : ''}
                   <span class="text-[10px] px-1.5 py-0.5 rounded-full accent-bg font-semibold">${chat.files.length}</span>
+                  <button onclick="event.stopPropagation(); openDeleteChatModal('${chat.id}')" title="${t('deleteChat')}"
+                    class="p-1 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/15 transition">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                  </button>
                 </div>
               </div>
             </div>
@@ -1878,13 +1901,19 @@
 
     function renderHeader() {
       const chat = getActiveChat();
+      const delBtn = document.getElementById('btnDeleteActiveChat');
+      const memBtn = document.getElementById('btnChatMembers');
       if (!chat) {
         document.getElementById('activeChatTitle').textContent = 'RomiRaw';
-        document.getElementById('activeChatSubtitle').textContent = 'Crea tu primer chat o proyecto (+)';
+        document.getElementById('activeChatSubtitle').textContent = window.innerWidth < 640 ? 'Sin chats aún' : 'Crea tu primer chat o proyecto (+)';
         const av = document.getElementById('activeChatAvatar');
-        if (av) { av.textContent = 'RR'; av.className = 'w-10 h-10 rounded-full bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-sm'; }
+        if (av) { av.textContent = 'RR'; av.className = 'w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center text-white font-bold text-xs sm:text-sm shrink-0 shadow-sm'; }
+        if (delBtn) delBtn.classList.add('hidden');
+        if (memBtn) memBtn.classList.add('hidden');
         return;
       }
+      if (delBtn) delBtn.classList.remove('hidden');
+      if (memBtn) memBtn.classList.toggle('hidden', !(window.cloud && cloud.isActive()));
       const av = document.getElementById('activeChatAvatar');
       av.className = `w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br ${chat.color} flex items-center justify-center text-white font-bold text-xs sm:text-sm shrink-0 shadow-sm`;
       av.textContent = chat.initials;
@@ -1967,7 +1996,7 @@
           }
           (chat.files || []).forEach(f => idbDeleteBlob(f.id));
           state.chats = state.chats.filter(c => c.id !== chatId);
-          state.activeChatId = state.chats[0].id;
+          state.activeChatId = state.chats[0]?.id || null;
           saveState();
           renderAll();
         }
@@ -2789,41 +2818,144 @@
       showToast(t('markedPendingToast'));
     }
 
-    // Contactos del Dispositivo
-    function openContactsModal() { renderContactsView(); document.getElementById('contactsModal').classList.remove('hidden'); }
+    // Contactos del Dispositivo + Usuarios registrados en RomiRaw (Supabase)
+    let _contactsTab = 'cloud';
+
+    function setContactsTab(tab) {
+      _contactsTab = tab === 'device' ? 'device' : 'cloud';
+      renderContactsView();
+    }
+
+    async function openContactsModal() {
+      // Limpiar contactos de prueba antiguos si aún quedaban guardados
+      state.contacts = (state.contacts || []).filter(ct => !['ct-d1', 'ct-d2', 'ct-d3', 'ct-d4'].includes(ct.id));
+      if (window.cloud && cloud.isActive()) {
+        _contactsTab = _contactsTab || 'cloud';
+        document.getElementById('contactsModal').classList.remove('hidden');
+        renderContactsView();
+        try {
+          await cloud.listRegisteredUsers();
+          renderContactsView();
+        } catch (e) {}
+        return;
+      }
+      _contactsTab = 'device';
+      renderContactsView();
+      document.getElementById('contactsModal').classList.remove('hidden');
+    }
+
     function closeContactsModal() { document.getElementById('contactsModal').classList.add('hidden'); }
+
     function renderContactsView() {
       const pv = document.getElementById('contactsPermissionView');
       const lv = document.getElementById('contactsListView');
-      document.getElementById('sidebarContactsCount').textContent = state.contacts.length;
-      if (!state.contactsPermission) {
+      const tabCloud = document.getElementById('contactsTabCloud');
+      const tabDevice = document.getElementById('contactsTabDevice');
+      const cloudCount = (window.cloud && cloud.registeredUsers) ? cloud.registeredUsers.length : 0;
+      const deviceCount = state.contacts.length;
+
+      document.getElementById('sidebarContactsCount').textContent = deviceCount || cloudCount;
+      const cCloudEl = document.getElementById('contactsCloudCount');
+      const cDevEl = document.getElementById('contactsDeviceCount');
+      if (cCloudEl) cCloudEl.textContent = cloudCount;
+      if (cDevEl) cDevEl.textContent = deviceCount;
+
+      const activeTabCls = 'py-1.5 rounded-lg text-xs font-semibold accent-bg shadow-sm transition';
+      const idleTabCls = 'py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-tg-muted transition';
+      if (tabCloud) tabCloud.className = _contactsTab === 'cloud' ? activeTabCls : idleTabCls;
+      if (tabDevice) tabDevice.className = _contactsTab === 'device' ? activeTabCls : idleTabCls;
+
+      // En la pestaña "En RomiRaw" no exigimos permiso de agenda local
+      if (_contactsTab === 'device' && !state.contactsPermission) {
         pv.classList.remove('hidden'); lv.classList.add('hidden'); lv.classList.remove('flex');
-      } else {
-        pv.classList.add('hidden'); lv.classList.remove('hidden'); lv.classList.add('flex');
-        const c = document.getElementById('contactsListContainer');
-        if (!state.contacts.length) {
-          c.innerHTML = `<p class="text-xs text-center text-slate-400 dark:text-tg-muted py-10 px-4">${t('noContactsYet')}</p>`;
+        return;
+      }
+
+      pv.classList.add('hidden'); lv.classList.remove('hidden'); lv.classList.add('flex');
+      const c = document.getElementById('contactsListContainer');
+      const q = (document.getElementById('contactsSearchInput')?.value || '').trim().toLowerCase();
+
+      if (_contactsTab === 'cloud') {
+        const users = (window.cloud && cloud.registeredUsers ? cloud.registeredUsers : []).filter(u =>
+          !q || (u.full_name || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q) || (u.phone || '').toLowerCase().includes(q)
+        );
+        if (!window.cloud || !cloud.isActive()) {
+          c.innerHTML = `<p class="text-xs text-center text-slate-400 dark:text-tg-muted py-10 px-4">Inicia sesión en la nube para ver a las personas registradas en RomiRaw.</p>`;
           return;
         }
-        c.innerHTML = state.contacts.map((ct, i) => {
-          const w = ct.name.split(/\s+/);
-          const init = ((w[0]?.[0] || '') + (w[1]?.[0] || w[0]?.[1] || '')).toUpperCase();
+        if (!users.length) {
+          c.innerHTML = `<div class="text-center py-10 px-4 space-y-3">
+            <p class="text-xs text-slate-400 dark:text-tg-muted">${q ? 'Sin usuarios que coincidan.' : 'Aún no hay otras cuentas registradas en RomiRaw.'}</p>
+            <button onclick="inviteToRomiRaw('')" class="px-4 py-2 rounded-xl accent-bg text-xs font-semibold">Invitar amigos a RomiRaw</button>
+          </div>`;
+          return;
+        }
+        c.innerHTML = users.map((u, i) => {
+          const disp = u.full_name || u.email;
+          const w = disp.trim().split(/\s+/);
+          const init = ((w[0]?.[0] || '') + (w[1]?.[0] || w[0]?.[1] || '')).toUpperCase() || 'RR';
+          const safeEmail = escapeHtml(u.email || '');
+          const sub = u.phone && u.phone !== u.email ? `${escapeHtml(u.phone)} • ${safeEmail}` : safeEmail;
           return `<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-tg-panel border border-slate-200/70 dark:border-tg-border flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
-              <div class="w-10 h-10 rounded-full bg-gradient-to-br ${CHAT_COLORS[i % CHAT_COLORS.length]} flex items-center justify-center text-white font-bold text-xs shrink-0">${init}</div>
+              <div class="w-10 h-10 rounded-full bg-gradient-to-br ${CHAT_COLORS[i % CHAT_COLORS.length]} flex items-center justify-center text-white font-bold text-xs shrink-0 relative">
+                ${init}
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white dark:border-tg-panel absolute bottom-0 right-0"></span>
+              </div>
               <div class="min-w-0">
-                <p class="font-semibold text-sm truncate">${escapeHtml(ct.name)}</p>
-                <p class="text-[11px] text-slate-500 dark:text-tg-muted truncate">${escapeHtml(ct.phone)}</p>
+                <p class="font-semibold text-sm truncate">${escapeHtml(disp)}</p>
+                <p class="text-[11px] text-slate-500 dark:text-tg-muted truncate">${sub}</p>
               </div>
             </div>
-            <button onclick="startChatWithContact('${ct.id}')" class="px-3 py-1.5 rounded-xl accent-bg text-xs font-medium shrink-0">${t('chatWithContact')}</button>
+            <button onclick="startChatWithRegisteredUser('${u.id}')" class="px-3 py-1.5 rounded-xl accent-bg text-xs font-semibold shrink-0">${t('chatWithContact')}</button>
           </div>`;
         }).join('');
+        return;
       }
+
+      // Pestaña "Mi agenda" (contactos reales del dispositivo)
+      const filtered = state.contacts.filter(ct =>
+        !q || (ct.name || '').toLowerCase().includes(q) || (ct.phone || '').toLowerCase().includes(q) || (ct.email || '').toLowerCase().includes(q)
+      );
+      if (!filtered.length) {
+        c.innerHTML = `<p class="text-xs text-center text-slate-400 dark:text-tg-muted py-10 px-4">${q ? 'No se encontraron contactos con ese criterio.' : 'Pulsa "Sincronizar" para leer toda la agenda de tu teléfono o importa un archivo .vcf.'}</p>`;
+        return;
+      }
+
+      const cap = 120;
+      const slice = filtered.slice(0, cap);
+      let html = slice.map((ct, i) => {
+        const w = (ct.name || 'C').trim().split(/\s+/);
+        const init = ((w[0]?.[0] || '') + (w[1]?.[0] || w[0]?.[1] || '')).toUpperCase();
+        const matched = (window.cloud && cloud.isActive()) ? cloud.findProfileForContact(ct) : null;
+        const sub = [ct.phone, ct.email].filter(Boolean).join(' • ') || 'Sin número';
+        const btn = matched
+          ? `<button onclick="startChatWithRegisteredUser('${matched.id}')" class="px-3 py-1.5 rounded-xl accent-bg text-xs font-semibold shrink-0">${t('chatWithContact')}</button>`
+          : `<button onclick="inviteToRomiRaw('${escapeHtml(ct.name).replace(/'/g, '&#39;')}')" class="px-2.5 py-1.5 rounded-xl accent-soft-bg border text-xs font-medium shrink-0">Invitar</button>`;
+        return `<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-tg-panel border border-slate-200/70 dark:border-tg-border flex items-center justify-between gap-2.5">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-full bg-gradient-to-br ${CHAT_COLORS[i % CHAT_COLORS.length]} flex items-center justify-center text-white font-bold text-xs shrink-0">${init}</div>
+            <div class="min-w-0">
+              <p class="font-semibold text-sm truncate flex items-center gap-1.5">
+                <span class="truncate">${escapeHtml(ct.name)}</span>
+                ${matched ? '<span class="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-500 font-bold shrink-0">En RomiRaw</span>' : ''}
+              </p>
+              <p class="text-[11px] text-slate-500 dark:text-tg-muted truncate">${escapeHtml(sub)}</p>
+            </div>
+          </div>
+          ${btn}
+        </div>`;
+      }).join('');
+
+      if (filtered.length > cap) {
+        html += `<p class="text-[11px] text-center text-slate-400 dark:text-tg-muted py-2">Mostrando ${cap} de ${filtered.length} contactos — usa el buscador arriba para encontrar cualquiera.</p>`;
+      }
+      c.innerHTML = html;
     }
 
     async function grantContactsPermission() {
       state.contactsPermission = true;
+      _contactsTab = 'device';
       saveState();
       renderContactsView();
       updateSettingsUI();
@@ -2831,42 +2963,63 @@
     }
 
     async function syncDeviceContacts() {
+      _contactsTab = 'device';
+      // 1. Dentro del APK Android: leer TODA la agenda nativa con READ_CONTACTS
+      if (window.RomiRawNative && typeof window.RomiRawNative.requestAndSyncContacts === 'function') {
+        showToast('Leyendo contactos del teléfono...');
+        window.RomiRawNative.requestAndSyncContacts();
+        return;
+      }
+      // 2. Navegador compatible (Chrome Android PWA): Web Contact Picker API
       if ('contacts' in navigator && 'ContactsManager' in window) {
         try {
           const picked = await navigator.contacts.select(['name', 'tel', 'email'], { multiple: true });
+          const manual = (state.contacts || []).filter(c => String(c.id || '').startsWith('ct-manual-'));
+          const imported = [];
           picked.forEach(p => {
             const name = (p.name && p.name[0]) || '';
-            const phone = (p.tel && p.tel[0]) || (p.email && p.email[0]) || '';
-            if (name && !state.contacts.some(x => x.name === name)) {
-              state.contacts.push({ id: 'ct-' + Date.now() + '-' + Math.random(), name, phone });
+            const phone = (p.tel && p.tel[0]) || '';
+            const email = (p.email && p.email[0]) || '';
+            if (name) {
+              imported.push({ id: 'web-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), name, phone, email: email.toLowerCase() });
             }
           });
-          saveState(); renderContactsView(); updateSettingsUI();
+          if (imported.length) {
+            state.contacts = [...imported, ...manual];
+            state.contactsPermission = true;
+            saveState();
+            renderContactsView();
+            updateSettingsUI();
+            showToast(`✓ ${imported.length} contactos importados`);
+          }
           return;
-        } catch (e) { /* cancelado */ }
+        } catch (e) { /* cancelado por el usuario */ }
       }
-      if (!state.contacts.length) addDemoContacts();
+      // 3. Escritorio o iOS Safari: informar claramente que use "Importar .vcf" (sin cargar contactos falsos!)
+      showToast('Para importar toda tu agenda aquí, usa "Importar .vcf" o el APK de Android.');
     }
 
     function addDemoContacts() {
-      [
-        { id: 'ct-d1', name: 'María González', phone: '+58 412 555 0192' },
-        { id: 'ct-d2', name: 'Diego Ramírez', phone: '@diego_design' },
-        { id: 'ct-d3', name: 'Estudio Gráfica Sur', phone: '+58 424 555 0144' },
-        { id: 'ct-d4', name: 'Valeria Torres', phone: '+58 414 555 0821' }
-      ].forEach(d => { if (!state.contacts.some(x => x.name === d.name)) state.contacts.push(d); });
-      saveState(); renderContactsView(); updateSettingsUI();
+      // Mantenida solo por compatibilidad; no se llama automáticamente.
+      showToast('Sincroniza tu agenda real o importa un archivo .vcf');
     }
 
     function toggleManualContactForm() { document.getElementById('manualContactForm').classList.toggle('hidden'); }
     function saveManualContact() {
       const name = document.getElementById('manualContactName').value.trim();
-      const phone = document.getElementById('manualContactPhone').value.trim() || '@contacto';
+      const rawVal = document.getElementById('manualContactPhone').value.trim();
       if (!name) return;
-      state.contacts.unshift({ id: 'ct-' + Date.now(), name, phone });
+      const isEmail = rawVal.includes('@') && rawVal.includes('.');
+      state.contacts.unshift({
+        id: 'ct-manual-' + Date.now(),
+        name,
+        phone: isEmail ? '' : rawVal,
+        email: isEmail ? rawVal.toLowerCase() : ''
+      });
       document.getElementById('manualContactName').value = '';
       document.getElementById('manualContactPhone').value = '';
       document.getElementById('manualContactForm').classList.add('hidden');
+      _contactsTab = 'device';
       saveState(); renderContactsView(); updateSettingsUI();
     }
 
@@ -2875,20 +3028,53 @@
       if (!file) return;
       const r = new FileReader();
       r.onload = () => {
-        String(r.result || '').split(/BEGIN:VCARD/i).slice(1).forEach(b => {
-          const fn = (b.match(/^FN:(.+)$/im) || [])[1]?.trim();
-          const tel = (b.match(/^TEL[^:]*:(.+)$/im) || [])[1]?.trim() || '@vcard';
-          if (fn && !state.contacts.some(x => x.name === fn)) state.contacts.push({ id: 'ct-' + Date.now() + '-' + Math.random(), name: fn, phone: tel });
+        let added = 0;
+        const blocks = String(r.result || '').split(/BEGIN:VCARD/i).slice(1);
+        blocks.forEach(b => {
+          const fn = (b.match(/^FN(?:;[^:]*)?:(.+)$/im) || [])[1]?.trim();
+          const tel = (b.match(/^TEL(?:;[^:]*)?:(.+)$/im) || [])[1]?.trim() || '';
+          const mail = (b.match(/^EMAIL(?:;[^:]*)?:(.+)$/im) || [])[1]?.trim().toLowerCase() || '';
+          if (fn && !state.contacts.some(x => x.name === fn && x.phone === tel)) {
+            state.contacts.push({ id: 'vcf-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), name: fn, phone: tel, email: mail });
+            added++;
+          }
         });
+        state.contactsPermission = true;
+        _contactsTab = 'device';
         saveState(); renderContactsView(); updateSettingsUI();
+        showToast(`✓ ${added} contacto(s) importados desde .vcf`);
       };
       r.readAsText(file);
       e.target.value = '';
     }
 
-    function startChatWithContact(contactId) {
+    async function startChatWithRegisteredUser(userId) {
+      if (!window.cloud || !cloud.isActive()) return;
+      const profile = (cloud.registeredUsers || []).find(u => u.id === userId);
+      if (!profile) return;
+      try {
+        showToast('Abriendo chat...');
+        await cloud.startDirectChat(profile);
+        closeContactsModal();
+        switchMode('chat');
+        renderAll();
+      } catch (e) {
+        showToast(e.message || 'No se pudo abrir el chat');
+      }
+    }
+
+    async function startChatWithContact(contactId) {
       const ct = state.contacts.find(x => x.id === contactId);
       if (!ct) return;
+      if (window.cloud && cloud.isActive()) {
+        const matched = cloud.findProfileForContact(ct);
+        if (matched) {
+          await startChatWithRegisteredUser(matched.id);
+          return;
+        }
+        inviteToRomiRaw(ct.name);
+        return;
+      }
       let ch = state.chats.find(x => x.name.toLowerCase() === ct.name.toLowerCase());
       if (!ch) {
         const w = ct.name.split(/\s+/);
